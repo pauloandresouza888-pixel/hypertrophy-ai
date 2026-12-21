@@ -8,8 +8,19 @@ Todos os seus dados (avaliação, séries, pesagens) ficam **só neste navegador
 Next.js 16 (static export) · React 19 · TypeScript · Tailwind v4 · dados em `localStorage` · PubMed + Europe PMC consultados **direto do navegador** (CORS público) · Vitest · Playwright (auditoria estática)
 
 ## Abrir
-https://pauloandresouza888-pixel.github.io/hypertrophy-ai/ — abre no celular e no computador, sem criar nada.
+**https://pauloandresouza888-pixel.github.io/hypertrophy-ai/** — abre no celular e no computador, sem criar nada.
 No iPhone: Safari → **Compartilhar → Adicionar à Tela de Início**.
+
+Hospedado no **GitHub Pages** (branch `gh-pages`, build estático de `out/`). O fluxo de publicação (sem depender de escopo `workflow` do token):
+
+```bash
+npm run build                      # gera out/
+# publicar a partir de um clone limpo:
+git switch --orphan gh-pages && git rm -rf --cached . && cp -r out/. . && printf '' > .nojekyll
+git add -A && git commit -m "deploy" && git push -f origin gh-pages
+```
+GitHub Pages (legacy, `/` na branch `gh-pages`) republica sozinho em ~1 minuto.
+Quando o token tiver escopo `workflow`, dá para trocar por GitHub Actions (`actions/deploy-pages`) — o arquivo ficou pronto em `AUDITORIA.md §2.2` do histórico.
 
 ## Rodar/buildar
 ```bash
