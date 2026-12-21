@@ -9,8 +9,9 @@ export const metadata = { title: "Configurações" };
 
 export default async function SettingsPage() {
   const user = await requireUser();
-  const profile = getProfile(user.id);
-  const row = getDb().prepare("SELECT created_at FROM users WHERE id = ?").get(user.id) as { created_at: number } | undefined;
+  const profile = await getProfile(user.id);
+  const db = await getDb();
+  const row = await db.get<{ created_at: number }>("SELECT created_at FROM users WHERE id = ?", [user.id]);
   const createdAt = row ? new Date(row.created_at).toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric" }) : "—";
 
   return (

@@ -2,7 +2,7 @@
 **Pergunta do responsável:** *"Ao criar a conta e logar nela, ele já entra, e não de erro?"*
 **Resposta curta:** **Sim — verificado de ponta a ponta em três camadas** (testes unitários do motor, suíte HTTP de 57 verificações contra o servidor de produção, e automação de navegador real em Chromium). Três defeitos reais encontrados e corrigidos no total (dois em build inicial + um pós-lançamento: cookie `SameSite=Lax` não sobrevivia à prévia em iframe — ver §2.1). Detalhes honestos abaixo.
 
-Data da auditoria: 2026-12-19 · Build de produção (Next.js 16.5.3) · Ambiente local (SQLite + JWT)
+Data da auditoria: 2026-12-19 · Build de produção (Next.js 16.5.3) · Ambiente local (libSQL/SQLite em arquivo + JWT). Em 2026-12-19 a camada de dados migrou de `better-sqlite3` para `@libsql/client` para viabilizar Turso em produção — mesma sintaxe SQL, mesmas FK/índices, mesmas verificações reexecutadas (57/57) e 26/26 testes após a migração.
 Rápido pós-lançamento (mesma data): usuário relatou *"ao apertar em entrar, ele me redireciona para a mesma tela"*. Causa raiz identificada e corrigida — ver **§2.1**.
 
 ---
@@ -66,7 +66,7 @@ Screenshots em `../screenshots/` (dashboard, treino, anatomia com destaque por e
 
 **Sessão:** `/api/auth/me` → 200 com o usuário · token adulterado → 401 · `/dashboard` sem cookie → 307 → `/login` · toda API sem cookie → 401 · logout expira o cookie (Max-Age=0).
 
-**Login:** senha errada → 401 com mensagem genérica idêntica para e-mail inexistente (sem enumeração de contas) · bcrypt com hash dummy para equalizar timing · **rate limit: 5 tentativas / 5 min por IP+e-mail; a 6ª retorna 429** · login correto → 200 + sessão válida · após logout → login novamente → dados intactos (persistência real no SQLite).
+**Login:** senha errada → 401 com mensagem genérica idêntica para e-mail inexistente (sem enumeração de contas) · bcrypt com hash dummy para equalizar timing · **rate limit: 5 tentativas / 5 min por IP+e-mail; a 6ª retorna 429** · login correto → 200 + sessão válida · após logout → login novamente → dados intactos (persistência real no libSQL (SQLite em arquivo)).
 
 **Dados:** salvar avaliação → ler de volta idêntico (82,5 kg, 4 dias/semana) · peso 9999 kg → 400 · registrar 2 séries → 201 · 500 repetições → 400 · exercício inexistente → 404 · exportação `/api/account/export` → JSON completo · headers `nosniff`, `Referrer-Policy`, `Permissions-Policy`.
 
@@ -76,7 +76,7 @@ Screenshots em `../screenshots/` (dashboard, treino, anatomia com destaque por e
 
 | # | Item | Status / recomendação |
 |---|---|---|
-| 1 | **SQLite ≠ PostgreSQL/Supabase do spec** | Escolha deliberada para a auditoria rodar sem credenciais externas. Modelagem já relacional (FK + cascade + índices); migração para Postgres na Fase 10. Suíte de dados precisa reescrever `src/lib/db.ts`. |
+| 1 | **libSQL local ≠ PostgreSQL/Supabase do spec** | Migrado de `better-sqlite3` para `@libsql/client` (mesma modelagem FK + cascade + índices) para viabilizar Turso grátis em produção. Postgres do spec segue como Fase 10 — agora é troca pontual em `src/lib/db.ts` + seed, sem tocar no domínio. |
 | 2 | **Roteador de IA & chat** | Fora deste escopo — não fingimos um chatbot. O motor de decisão é determinístico e testável (correto por especificação: "não delegar cálculos críticos a LLM"). |
 | 3 | **Rate limiter em memória** | Válido para instância única. Produção multi-instância → Redis/Upstash. |
 | 4 | **CSP / frame-ancestors** | Não configurados porque a prévia é iframe cross-domain (Arena/e2b) — endurecer quando houver domínio próprio. |
@@ -86,12 +86,12 @@ Screenshots em `../screenshots/` (dashboard, treino, anatomia com destaque por e
 | 8 | **Módulo G (acompanhamento adaptativo)** e **relatórios semanais IA** | Fase 7 — **não implementados e declarados como roadmap na UI** (não há telas fictícias). |
 | 9 | **Anatomia 3D real (Three.js/R3F + modelo licenciado)** | Fase 3 — aqui há mapa SVG esquemático interativo (frente/costas, 16 grupamentos, clique-para-info, destaque por exercício). Honesto e funcional; 3D exige licença de modelo. |
 | 10 | **Offline/PWA e sync posterior** | Spec §11 — não implementado nesta fase. |
-| 11 | **Backup automático** | Não é papel do app: responsabilidade de infra (snapshot de disco / `sqlite .backup` agendado). Exportação manual LGPD disponível em Configurações. |
+| 11 | **Backup automático** | Não é papel do app: responsabilidade de infra (Turso oferece backups/point-in-time no plano pago; no grátis, export LGPD + cópia via `turso db dump`). Exportação manual LGPD disponível em Configurações. |
 | 12 | **Acessibilidade** | `prefers-reduced-motion` respeitado; foco visível; formulários com labels. Falta auditoria formal (axe) e leitor de tela — Fase 10. |
 | 13 | **AUTH_SECRET de produção** | Neste sandbox é um secret aleatório gerado em `.env.local` (fora do git). Em produção: variável de ambiente forte e rotacionada. |
 | 14 | **Rate limit por IP atrás de proxy** | Usa `x-forwarded-for` — depende de o proxy do ambiente definir o header (Arena/e2b define). |
 | 15 | **Testes E2E do fluxo de log de séries pela UI** | Cobertos por API (201/400/404) + spot-check de navegador na criação de conta/login. Registrar série pela UI em automação = Fase 10. |
-| 16 | **Conta demo semeada** | `demo@hypertrophy.ai` / `Demo#2026hyper` — 4 semanas de séries (16 sessões, 284 séries) + 6 pesagens para demonstrar dashboard/evolução com dados reais. **Remover em produção.** |
+| 16 | **Conta demo semeada** | `demo@hypertrophy.ai` / `Demo#2026hyper` — 4 semanas de séries (16 sessões, 284 séries) + 6 pesagens para demonstrar dashboard/evolução com dados reais. **Remover em produção** (no deploy, rode o seed remoto — ele popula apenas exercícios e evidências, **sem** a conta demo). |
 
 ---
 

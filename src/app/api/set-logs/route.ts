@@ -13,7 +13,7 @@ export async function GET(req: NextRequest) {
   const limit = Math.min(200, Math.max(1, Number(sp.get("limit") ?? 50) || 50));
   const exerciseId = sp.get("exerciseId");
   const todayOnly = sp.get("today") === "1";
-  const db = getDb();
+  const db = await getDb();
   const clauses = ["s.user_id = ?"];
   const params: unknown[] = [user.id];
   if (exerciseId) { clauses.push("s.exercise_id = ?"); params.push(exerciseId); }
@@ -21,16 +21,14 @@ export async function GET(req: NextRequest) {
     const start = new Date(); start.setHours(0, 0, 0, 0);
     clauses.push("s.logged_at >= ?"); params.push(start.getTime());
   }
-  const rows = db
-    .prepare(
-      `SELECT s.id, s.logged_at, s.session_id, s.exercise_id, s.set_number, s.reps, s.load_kg, s.rir, s.note,
-              e.name_pt AS exercise_name
-       FROM set_logs s JOIN exercises e ON e.id = s.exercise_id
-       WHERE ${clauses.join(" AND ")}
-       ORDER BY s.logged_at DESC, s.id DESC
-       LIMIT ?`
-    )
-    .all(...params, limit);
+  const rows = await db.all(
+    `SELECT s.id, s.logged_at, s.session_id, s.exercise_id, s.set_number, s.reps, s.load_kg, s.rir, s.note,
+            e.name_pt AS exercise_name
+     FROM set_logs s JOIN exercises e ON e.id = s.exercise_id
+     WHERE ${clauses.join(" AND ")}
+     ORDER BY s.logged_at DESC, s.id DESC
+     LIMIT ?`,
+    [...(params as import("@libsql/client").InValue[]), limit]);
   return NextResponse.json({ logs: rows });
 }
 
@@ -44,19 +42,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: first?.message ?? "Dados inválidos", field: first?.path?.join(".") ?? null }, { status: 400 });
   }
   const { exerciseId, sessionId, sets } = parsed.data;
-  const db = getDb();
-  const exercise = db.prepare("SELECT id FROM exercises WHERE id = ?").get(exerciseId);
+  const db = await getDb();
+  const exercise = await db.get("SELECT id FROM exercises WHERE id = ?", [exerciseId]);
   if (!exercise) return NextResponse.json({ error: "Exercício não encontrado" }, { status: 404 });
 
   const now = nowMs();
-  const insert = db.prepare(
-    "INSERT INTO set_logs (user_id, exercise_id, logged_at, session_id, set_number, reps, load_kg, rir, note) VALUES (?,?,?,?,?,?,?,?,?)"
+  await db.batch(
+    sets.map((s) => ({
+      sql: "INSERT INTO set_logs (user_id, exercise_id, logged_at, session_id, set_number, reps, load_kg, rir, note) VALUES (?,?,?,?,?,?,?,?,?)",
+      args: [user.id, exerciseId, now, sessionId, s.setNumber, s.reps, s.loadKg, s.rir ?? null, s.note ?? null],
+    }))
   );
-  const tx = db.transaction(() => {
-    for (const s of sets) {
-      insert.run(user.id, exerciseId, now, sessionId, s.setNumber, s.reps, s.loadKg, s.rir ?? null, s.note ?? null);
-    }
-  });
-  tx();
   return NextResponse.json({ ok: true, inserted: sets.length }, { status: 201 });
 }

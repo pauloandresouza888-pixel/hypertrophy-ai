@@ -42,3 +42,6 @@ next-env.d.ts
 
 # dados locais (SQLite) & artefatos de teste
 data/
+
+# permitir o exemplo de env versionado
+!.env.example

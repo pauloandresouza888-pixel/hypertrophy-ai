@@ -10,10 +10,9 @@ export default async function AnatomyPage({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
   const exerciseId = typeof sp.exercise === "string" ? sp.exercise : null;
 
-  const db = getDb();
-  const rows = db
-    .prepare("SELECT id, name_pt, muscle_primary, muscle_secondary, muscle_stabilizer, name_en FROM exercises")
-    .all() as Array<{ id: string; name_pt: string; muscle_primary: string; muscle_secondary: string; muscle_stabilizer: string; name_en: string }>;
+  const db = await getDb();
+  const rows = await db.all<{ id: string; name_pt: string; muscle_primary: string; muscle_secondary: string; muscle_stabilizer: string; name_en: string }>(
+    "SELECT id, name_pt, muscle_primary, muscle_secondary, muscle_stabilizer, name_en FROM exercises");
 
   const exercisesByMuscle: Record<string, Array<{ id: string; name_pt: string }>> = {};
   for (const key of MUSCLE_KEYS) exercisesByMuscle[key] = [];

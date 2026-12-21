@@ -9,17 +9,16 @@ export interface LogRow {
   set_number: number; reps: number; load_kg: number; rir: number | null;
 }
 
-export function getLogsSince(userId: string, days: number): LogRow[] {
+export async function getLogsSince(userId: string, days: number): Promise<LogRow[]> {
   const since = Date.now() - days * 24 * 3600 * 1000;
-  return getDb()
-    .prepare(
-      `SELECT s.id, s.logged_at, s.session_id, s.exercise_id, e.name_pt AS exercise_name,
-              e.muscle_primary, e.muscle_secondary, s.set_number, s.reps, s.load_kg, s.rir
-       FROM set_logs s JOIN exercises e ON e.id = s.exercise_id
-       WHERE s.user_id = ? AND s.logged_at >= ?
-       ORDER BY s.logged_at DESC, s.id DESC`
-    )
-    .all(userId, since) as LogRow[];
+  const db = await getDb();
+  return db.all<LogRow>(
+    `SELECT s.id, s.logged_at, s.session_id, s.exercise_id, e.name_pt AS exercise_name,
+            e.muscle_primary, e.muscle_secondary, s.set_number, s.reps, s.load_kg, s.rir
+     FROM set_logs s JOIN exercises e ON e.id = s.exercise_id
+     WHERE s.user_id = ? AND s.logged_at >= ?
+     ORDER BY s.logged_at DESC, s.id DESC`,
+    [userId, since]);
 }
 
 export function volumeFromLogs(logs: LogRow[]) {
@@ -70,12 +69,14 @@ export function bestEstimated1RM(logs: LogRow[]) {
   return [...best.values()].sort((a, b) => b.estimate - a.estimate);
 }
 
-export function getMeasurements(userId: string, limit = 24) {
-  return getDb()
-    .prepare("SELECT measured_at, weight_kg, waist_cm, chest_cm, arm_cm, thigh_cm FROM body_measurements WHERE user_id = ? AND weight_kg IS NOT NULL ORDER BY measured_at ASC LIMIT ?")
-    .all(userId, limit) as Array<{ measured_at: number; weight_kg: number | null; waist_cm: number | null; chest_cm: number | null; arm_cm: number | null; thigh_cm: number | null }>;
+export async function getMeasurements(userId: string, limit = 24) {
+  const db = await getDb();
+  return db.all<{ measured_at: number; weight_kg: number | null; waist_cm: number | null; chest_cm: number | null; arm_cm: number | null; thigh_cm: number | null }>(
+    "SELECT measured_at, weight_kg, waist_cm, chest_cm, arm_cm, thigh_cm FROM body_measurements WHERE user_id = ? AND weight_kg IS NOT NULL ORDER BY measured_at ASC LIMIT ?",
+    [userId, limit]);
 }
 
-export function getProfile(userId: string) {
-  return getDb().prepare("SELECT * FROM profiles WHERE user_id = ?").get(userId) as Record<string, unknown> | undefined;
+export async function getProfile(userId: string) {
+  const db = await getDb();
+  return db.get<Record<string, unknown>>("SELECT * FROM profiles WHERE user_id = ?", [userId]);
 }

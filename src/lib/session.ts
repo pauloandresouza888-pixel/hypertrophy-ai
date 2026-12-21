@@ -13,9 +13,8 @@ export async function getSessionUser(): Promise<SessionUser | null> {
   if (!token) return null;
   const payload = await verifySessionToken(token);
   if (!payload) return null;
-  const row = getDb()
-    .prepare("SELECT id, name, email FROM users WHERE id = ?")
-    .get(payload.userId) as SessionUser | undefined;
+  const db = await getDb();
+  const row = await db.get<SessionUser>("SELECT id, name, email FROM users WHERE id = ?", [payload.userId]);
   return row ?? null;
 }
 

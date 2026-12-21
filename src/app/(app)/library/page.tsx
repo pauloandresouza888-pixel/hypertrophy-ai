@@ -20,7 +20,8 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
   const level = typeof sp.level === "string" ? sp.level : "";
   const q = typeof sp.q === "string" ? sp.q.trim().toLowerCase() : "";
 
-  let rows = getDb().prepare("SELECT * FROM exercises ORDER BY muscle_primary, name_pt").all() as ExRow[];
+  const db = await getDb();
+  let rows = await db.all<ExRow>("SELECT * FROM exercises ORDER BY muscle_primary, name_pt");
   if (muscle) rows = rows.filter((r) => r.muscle_primary === muscle || JSON.parse(r.muscle_secondary || "[]").includes(muscle));
   if (equipment) rows = rows.filter((r) => r.equipment === equipment);
   if (level) rows = rows.filter((r) => r.level === level);

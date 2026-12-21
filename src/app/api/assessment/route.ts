@@ -32,7 +32,8 @@ function rowToDto(r: ProfileRow) {
 export async function GET() {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "Não autenticado" }, { status: 401 });
-  const row = getDb().prepare("SELECT * FROM profiles WHERE user_id = ?").get(user.id) as ProfileRow | undefined;
+  const db = await getDb();
+  const row = await db.get<ProfileRow>("SELECT * FROM profiles WHERE user_id = ?", [user.id]);
   return NextResponse.json({ profile: row ? rowToDto(row) : null });
 }
 
@@ -47,8 +48,8 @@ export async function POST(req: NextRequest) {
   }
   const d = parsed.data;
   const now = nowMs();
-  getDb()
-    .prepare(
+  const dba = await getDb();
+  await dba.run(
       `INSERT INTO profiles (user_id, age, sex, height_cm, weight_kg, bodyfat_pct, experience, experience_months,
         goal, days_per_week, session_minutes, equipment, sleep_hours, stress, activity_level,
         occupation_activity, training_history, limitations, updated_at)
@@ -62,8 +63,8 @@ export async function POST(req: NextRequest) {
         equipment=excluded.equipment, sleep_hours=excluded.sleep_hours, stress=excluded.stress,
         activity_level=excluded.activity_level, occupation_activity=excluded.occupation_activity,
         training_history=excluded.training_history, limitations=excluded.limitations, updated_at=excluded.updated_at`
-    )
-    .run({
+    ,
+    {
       user_id: user.id, age: d.age, sex: d.sex, height_cm: d.heightCm, weight_kg: d.weightKg,
       bodyfat_pct: d.bodyfatPct ?? null, experience: d.experience, experience_months: d.experienceMonths ?? null,
       goal: d.goal, days_per_week: d.daysPerWeek, session_minutes: d.sessionMinutes,

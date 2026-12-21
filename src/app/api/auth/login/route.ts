@@ -28,10 +28,9 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const db = getDb();
-  const user = db
-    .prepare("SELECT id, name, email, password_hash FROM users WHERE email = ?")
-    .get(email) as { id: string; name: string; email: string; password_hash: string } | undefined;
+  const db = await getDb();
+  const user = await db.get<{ id: string; name: string; email: string; password_hash: string }>(
+    "SELECT id, name, email, password_hash FROM users WHERE email = ?", [email]);
 
   // Sempre executa bcrypt: reduz oráculo de tempo entre "email inexistente" e "senha errada"
   const ok = await verifyPassword(password, user?.password_hash ?? DUMMY_HASH);

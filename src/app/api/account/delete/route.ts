@@ -10,8 +10,8 @@ export const dynamic = "force-dynamic";
 export async function POST(req: NextRequest) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "Não autenticado" }, { status: 401 });
-  const db = getDb();
-  db.prepare("DELETE FROM users WHERE id = ?").run(user.id);
+  const db = await getDb();
+  await db.run("DELETE FROM users WHERE id = ?", [user.id]);
   const res = NextResponse.json({ ok: true });
   const secure = cookieShouldBeSecure(req);
   res.cookies.set(SESSION_COOKIE, "", { httpOnly: true, sameSite: secure ? "none" : "lax", secure, path: "/", maxAge: 0 });

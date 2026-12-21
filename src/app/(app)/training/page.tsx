@@ -10,8 +10,9 @@ import TrainingTools from "@/components/TrainingTools";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Meu treinamento" };
 
-function loadExercises(): ExerciseRow[] {
-  const rows = getDb().prepare("SELECT * FROM exercises ORDER BY id").all() as Array<Record<string, unknown>>;
+async function loadExercises(): Promise<ExerciseRow[]> {
+  const db = await getDb();
+  const rows = await db.all<Record<string, unknown>>("SELECT * FROM exercises ORDER BY id");
   return rows.map((r) => ({
     id: String(r.id),
     namePt: String(r.name_pt),
@@ -32,7 +33,7 @@ function loadExercises(): ExerciseRow[] {
 
 export default async function TrainingPage() {
   const user = await requireUser();
-  const profile = getProfile(user.id);
+  const profile = await getProfile(user.id);
 
   if (!profile?.days_per_week) {
     return (
@@ -53,7 +54,7 @@ export default async function TrainingPage() {
     equipment: (JSON.parse(String(profile.equipment ?? "[]")) as string[]) ?? ["academia_completa"],
     limitations: profile.limitations ? String(profile.limitations) : "",
   };
-  const program = generateProgram(input, loadExercises());
+  const program = generateProgram(input, await loadExercises());
 
   return (
     <div className="flex flex-col gap-6">

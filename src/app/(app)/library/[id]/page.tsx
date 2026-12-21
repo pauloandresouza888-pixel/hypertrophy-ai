@@ -15,15 +15,16 @@ interface ExFull {
 
 export default async function ExerciseDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const ex = getDb().prepare("SELECT * FROM exercises WHERE id = ?").get(id) as ExFull | undefined;
+  const db = await getDb();
+  const ex = await db.get<ExFull>("SELECT * FROM exercises WHERE id = ?", [id]);
   if (!ex) notFound();
 
   const secondaries: string[] = JSON.parse(ex.muscle_secondary || "[]");
   const stabilizers: string[] = JSON.parse(ex.muscle_stabilizer || "[]");
   const biomech: Record<string, string> = JSON.parse(ex.biomech || "{}");
-  const alts = getDb()
-    .prepare("SELECT id, name_pt FROM exercises WHERE muscle_primary = ? AND id != ? ORDER BY compound DESC, id LIMIT 4")
-    .all(ex.muscle_primary, ex.id) as Array<{ id: string; name_pt: string }>;
+  const alts = await db.all<{ id: string; name_pt: string }>(
+    "SELECT id, name_pt FROM exercises WHERE muscle_primary = ? AND id != ? ORDER BY compound DESC, id LIMIT 4",
+    [ex.muscle_primary, ex.id]);
 
   const muscleName = (k: string) => (MUSCLES as Record<string, { name: string }>)[k]?.name ?? k;
 

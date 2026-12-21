@@ -7,8 +7,8 @@ export const metadata = { title: "Nutrição" };
 
 export default async function NutritionPage() {
   const user = await requireUser();
-  const profile = getProfile(user.id);
-  const measurements = getMeasurements(user.id, 8).reverse();
+  const profile = await getProfile(user.id);
+  const measurements = (await getMeasurements(user.id, 8)).reverse();
 
   const defaults = {
     age: Number(profile?.age ?? 28),

@@ -11,11 +11,11 @@ const TZ = "America/Sao_Paulo";
 
 export default async function DashboardPage() {
   const user = await requireUser();
-  const profile = getProfile(user.id);
-  const logs = getLogsSince(user.id, 28);
+  const profile = await getProfile(user.id);
+  const logs = await getLogsSince(user.id, 28);
   const wow = weekOverWeek(logs);
   const volume = volumeFromLogs(logs.filter((l) => Date.now() - l.logged_at < 7 * 24 * 3600 * 1000));
-  const measurements = getMeasurements(user.id, 24);
+  const measurements = await getMeasurements(user.id, 24);
   const weightSeries = measurements.map((m) => m.weight_kg as number).filter(Boolean);
   const latestWeight = weightSeries.length ? weightSeries[weightSeries.length - 1] : null;
   const firstWeight = weightSeries.length ? weightSeries[0] : null;

@@ -2,18 +2,29 @@
  * Seed idempotente: exercícios com ficha biomecânica + banco de evidências.
  * Rodar: node scripts/seed.mjs
  */
-import Database from "better-sqlite3";
+import { createClient } from "@libsql/client";
 import path from "node:path";
 import fs from "node:fs";
 
-const DATA_DIR = path.join(process.cwd(), "data");
-fs.mkdirSync(DATA_DIR, { recursive: true });
-const db = new Database(process.env.HYPERTROPHY_DB_PATH ?? path.join(DATA_DIR, "hypertrophy.db"));
-db.pragma("journal_mode = WAL");
-db.pragma("foreign_keys = ON");
+/**
+ * Seed local (padrão) ou remoto (Turso):
+ *   local:  node scripts/seed.mjs
+ *   remoto: LIBSQL_URL=libsql://<db>.turso.io LIBSQL_AUTH_TOKEN=<token> node scripts/seed.mjs
+ */
+const remoteUrl = process.env.LIBSQL_URL?.trim();
+if (!remoteUrl) {
+  const DATA_DIR = path.join(process.cwd(), "data");
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+}
+const localPath = process.env.HYPERTROPHY_DB_PATH ?? path.join(process.cwd(), "data", "hypertrophy.db");
+const db = remoteUrl
+  ? createClient({ url: remoteUrl, authToken: process.env.LIBSQL_AUTH_TOKEN?.trim() })
+  : createClient({ url: `file:${localPath}` });
+if (!remoteUrl) await db.execute("PRAGMA journal_mode = WAL").catch(() => {});
+await db.execute("PRAGMA foreign_keys = ON").catch(() => {});
 
-db.exec(`
-CREATE TABLE IF NOT EXISTS exercises (
+await db.batch([
+  `CREATE TABLE IF NOT EXISTS exercises (
   id TEXT PRIMARY KEY, name_pt TEXT NOT NULL, name_en TEXT NOT NULL,
   muscle_primary TEXT NOT NULL, muscle_secondary TEXT NOT NULL DEFAULT '[]',
   muscle_stabilizer TEXT NOT NULL DEFAULT '[]',
@@ -23,14 +34,14 @@ CREATE TABLE IF NOT EXISTS exercises (
   rest_sec INTEGER NOT NULL DEFAULT 120, rir TEXT NOT NULL DEFAULT '1-3',
   cues TEXT NOT NULL DEFAULT '', common_errors TEXT NOT NULL DEFAULT '',
   biomech TEXT NOT NULL DEFAULT '{}', evidence_note TEXT NOT NULL DEFAULT ''
-);
-CREATE TABLE IF NOT EXISTS evidence (
+)`,
+  `CREATE TABLE IF NOT EXISTS evidence (
   id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, authors TEXT NOT NULL,
   year INTEGER, doi TEXT, pmid TEXT, url TEXT, study_type TEXT NOT NULL,
   population TEXT NOT NULL DEFAULT '', conclusion TEXT NOT NULL DEFAULT '',
   confidence TEXT NOT NULL DEFAULT 'moderada', language TEXT NOT NULL DEFAULT 'en'
-);
-`);
+)`,
+]);
 
 const ex = (o) => o;
 const EXERCISES = [
@@ -206,21 +217,18 @@ const EXERCISES = [
     evidence_note: "Isolamento de grande dorsal com latíssimo em comprimento longo; alternativa de baixo custo articular." }),
 ];
 
-const insertEx = db.prepare(`INSERT OR REPLACE INTO exercises
+const exStatements = EXERCISES.map((e) => ({
+  sql: `INSERT OR REPLACE INTO exercises
   (id,name_pt,name_en,muscle_primary,muscle_secondary,muscle_stabilizer,equipment,movement_pattern,level,compound,rep_range,rest_sec,rir,cues,common_errors,biomech,evidence_note)
-  VALUES (@id,@name_pt,@name_en,@muscle_primary,@muscle_secondary,@muscle_stabilizer,@equipment,@movement_pattern,@level,@compound,@rep_range,@rest_sec,@rir,@cues,@common_errors,@biomech,@evidence_note)`);
-
-const tx = db.transaction(() => {
-  for (const e of EXERCISES) {
-    insertEx.run({
-      ...e,
-      muscle_secondary: JSON.stringify(e.muscle_secondary),
-      muscle_stabilizer: JSON.stringify(e.muscle_stabilizer),
-      biomech: JSON.stringify(e.biomech),
-    });
-  }
-});
-tx();
+  VALUES (@id,@name_pt,@name_en,@muscle_primary,@muscle_secondary,@muscle_stabilizer,@equipment,@movement_pattern,@level,@compound,@rep_range,@rest_sec,@rir,@cues,@common_errors,@biomech,@evidence_note)`,
+  args: {
+    ...e,
+    muscle_secondary: JSON.stringify(e.muscle_secondary),
+    muscle_stabilizer: JSON.stringify(e.muscle_stabilizer),
+    biomech: JSON.stringify(e.biomech),
+  },
+}));
+await db.batch(exStatements, "write");
 
 const EVIDENCE = [
   { title: "Effects of Resistance Training Frequency on Measures of Muscle Hypertrophy: A Systematic Review and Meta-Analysis",
@@ -261,10 +269,17 @@ const EVIDENCE = [
     confidence: "moderada", language: "en" },
 ];
 
-db.exec("DELETE FROM evidence");
-const insertEv = db.prepare(`INSERT INTO evidence (title,authors,year,doi,pmid,url,study_type,population,conclusion,confidence,language)
-  VALUES (@title,@authors,@year,@doi,@pmid,@url,@study_type,@population,@conclusion,@confidence,@language)`);
-for (const e of EVIDENCE) insertEv.run(e);
+await db.execute("DELETE FROM evidence");
+await db.batch(
+  EVIDENCE.map((e) => ({
+    sql: `INSERT INTO evidence (title,authors,year,doi,pmid,url,study_type,population,conclusion,confidence,language)
+  VALUES (@title,@authors,@year,@doi,@pmid,@url,@study_type,@population,@conclusion,@confidence,@language)`,
+    args: e,
+  })),
+  "write"
+);
 
-console.log(`Seed concluído: ${db.prepare("SELECT COUNT(*) n FROM exercises").get().n} exercícios, ${db.prepare("SELECT COUNT(*) n FROM evidence").get().n} evidências.`);
-db.close();
+const exCount = await db.execute("SELECT COUNT(*) n FROM exercises");
+const evCount = await db.execute("SELECT COUNT(*) n FROM evidence");
+console.log(`Seed concluído: ${exCount.rows[0].n} exercícios, ${evCount.rows[0].n} evidências.`);
+await db.close();

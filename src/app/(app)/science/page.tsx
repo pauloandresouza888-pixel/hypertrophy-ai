@@ -14,7 +14,8 @@ export default async function SciencePage({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
   const initialQuery = typeof sp.q === "string" ? sp.q : "";
 
-  const bank = getDb().prepare("SELECT * FROM evidence ORDER BY confidence DESC, year DESC").all() as EvidenceRow[];
+  const db = await getDb();
+  const bank = await db.all<EvidenceRow>("SELECT * FROM evidence ORDER BY confidence DESC, year DESC");
 
   return (
     <div className="flex flex-col gap-6">

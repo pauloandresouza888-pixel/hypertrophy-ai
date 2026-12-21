@@ -16,8 +16,8 @@ export async function POST(req: NextRequest) {
   }
   const { name, email, password } = parsed.data;
 
-  const db = getDb();
-  const exists = db.prepare("SELECT 1 FROM users WHERE email = ?").get(email);
+  const db = await getDb();
+  const exists = await db.get("SELECT 1 AS found FROM users WHERE email = ?", [email]);
   if (exists) {
     return NextResponse.json(
       { error: "Este e-mail já possui conta. Faça login ou use outro e-mail." },
@@ -29,8 +29,7 @@ export async function POST(req: NextRequest) {
   const passwordHash = await hashPassword(password);
   const now = nowMs();
   try {
-    db.prepare("INSERT INTO users (id, name, email, password_hash, created_at, updated_at) VALUES (?,?,?,?,?,?)")
-      .run(id, name, email, passwordHash, now, now);
+    await db.run("INSERT INTO users (id, name, email, password_hash, created_at, updated_at) VALUES (?,?,?,?,?,?)", [id, name, email, passwordHash, now, now]);
   } catch (err: unknown) {
     const code = (err as { code?: string })?.code ?? "";
     if (String(code).startsWith("SQLITE_CONSTRAINT")) {
