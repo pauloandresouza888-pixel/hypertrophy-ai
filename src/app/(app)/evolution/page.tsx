@@ -1,15 +1,16 @@
-import { requireUser } from "@/lib/session";
+"use client";
+
+import { useLocalData } from "@/lib/use-local-data";
 import { getLogsSince, getMeasurements, volumeFromLogs, weekOverWeek, bestEstimated1RM } from "@/lib/stats";
 
-export const dynamic = "force-dynamic";
-export const metadata = { title: "Evolução" };
+export default function EvolutionPage() {
+  const { ready, data } = useLocalData();
+  if (!ready || !data) return <p className="sub">Carregando seus dados locais…</p>;
 
-export default async function EvolutionPage() {
-  const user = await requireUser();
-  const logs28 = await getLogsSince(user.id, 28);
+  const logs28 = getLogsSince(data.setLogs, 28);
   const wow = weekOverWeek(logs28);
   const volume7 = volumeFromLogs(logs28.filter((l) => Date.now() - l.logged_at < 7 * 24 * 3600 * 1000));
-  const measurements = await getMeasurements(user.id, 30);
+  const measurements = getMeasurements(data.measurements, 30);
   const best1rm = bestEstimated1RM(logs28).slice(0, 5);
   const tonnage28 = Math.round(logs28.reduce((a, l) => a + l.load_kg * l.reps, 0));
 

@@ -32,7 +32,7 @@ function Icon({ name, size = 18 }: { name: string; size?: number }) {
   }
 }
 
-export default function Sidebar({ userName }: { userName: string }) {
+export default function Sidebar() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [theme, setTheme] = useState<"dark" | "light">("dark");
@@ -91,9 +91,9 @@ export default function Sidebar({ userName }: { userName: string }) {
 
         <div className="mt-auto px-3 pt-6">
           <div className="card-flat p-3" style={{ background: "var(--panel-2)" }}>
-            <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: "var(--text-faint)" }}>Sessão ativa</p>
-            <p className="mt-1 truncate text-sm font-semibold">{userName}</p>
-            <p className="hint mt-1">Cookie httpOnly · senha com bcrypt</p>
+            <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: "var(--text-faint)" }}>Modo local</p>
+            <p className="mt-1 text-sm font-semibold">Sem conta — dados só neste aparelho</p>
+            <p className="hint mt-1">Nada é enviado a servidor. Exporte em Configurações.</p>
           </div>
         </div>
       </aside>

@@ -1,18 +1,12 @@
 /**
- * Inteligência Científica — pesquisa AO VIVO em bases públicas:
- *   · PubMed (NCBI E-utilities: esearch + esummary)
+ * Inteligência Científica — consulta AO VIVO em bases públicas direto do navegador:
+ *   · PubMed (NCBI E-utilities: esearch + esummary, CORS liberado para leitura)
  *   · Europe PMC (REST, incluindo pré-publicações indexadas)
  * Deduplica por DOI/PMID/título e classifica a confiança pelo tipo de publicação
- * reportado pelas próprias bases. Não inventa resultados: o que aparecer é o que
- * as APIs devolveram no momento da consulta, com link verificável.
+ * informado pelas próprias bases. Nada é inventado: o que aparece é o que as
+ * APIs devolverem no momento, com link verificável. Sem chave, sem conta.
  */
-import { NextRequest, NextResponse } from "next/server";
-import { getSessionUser } from "@/lib/session";
 import { assessPubTypes } from "@/lib/engine/evidence";
-import { rateLimit } from "@/lib/ratelimit";
-
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 export interface ScienceResult {
   id: string;
@@ -31,6 +25,16 @@ export interface ScienceResult {
   tierNote: string;
 }
 
+export interface ScienceSearchResponse {
+  query: string;
+  total: number;
+  sources: { pubmed: number; europepmc: number };
+  partialErrors: string[];
+  results: ScienceResult[];
+  disclaimer: string;
+  fetchedAt: string;
+}
+
 const TIMEOUT_MS = 9000;
 
 function normTitle(t: string) {
@@ -44,7 +48,7 @@ async function searchPubMed(q: string, limit: number): Promise<ScienceResult[]> 
   esearch.searchParams.set("retmax", String(limit));
   esearch.searchParams.set("sort", "relevance");
   esearch.searchParams.set("term", q);
-  const r1 = await fetch(esearch, { signal: AbortSignal.timeout(TIMEOUT_MS), next: { revalidate: 0 } });
+  const r1 = await fetch(esearch, { signal: AbortSignal.timeout(TIMEOUT_MS) });
   if (!r1.ok) throw new Error(`PubMed esearch HTTP ${r1.status}`);
   const j1 = await r1.json();
   const ids: string[] = j1?.esearchresult?.idlist ?? [];
@@ -54,7 +58,7 @@ async function searchPubMed(q: string, limit: number): Promise<ScienceResult[]> 
   esummary.searchParams.set("db", "pubmed");
   esummary.searchParams.set("retmode", "json");
   esummary.searchParams.set("id", ids.join(","));
-  const r2 = await fetch(esummary, { signal: AbortSignal.timeout(TIMEOUT_MS), next: { revalidate: 0 } });
+  const r2 = await fetch(esummary, { signal: AbortSignal.timeout(TIMEOUT_MS) });
   if (!r2.ok) throw new Error(`PubMed esummary HTTP ${r2.status}`);
   const j2 = await r2.json();
   const out: ScienceResult[] = [];
@@ -95,7 +99,7 @@ async function searchEuropePMC(q: string, limit: number): Promise<ScienceResult[
   url.searchParams.set("format", "json");
   url.searchParams.set("pageSize", String(limit));
   url.searchParams.set("sort", "CITED desc");
-  const r = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS), next: { revalidate: 0 } });
+  const r = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
   if (!r.ok) throw new Error(`Europe PMC HTTP ${r.status}`);
   const j = await r.json();
   const items: unknown[] = j?.resultList?.result ?? [];
@@ -107,7 +111,7 @@ async function searchEuropePMC(q: string, limit: number): Promise<ScienceResult[
     const isPreprint = String(it.source ?? "") === "PPR" || pubTypes.some((p) => p.toLowerCase().includes("preprint"));
     const tier = assessPubTypes(isPreprint ? ["Preprint", ...pubTypes] : pubTypes);
     const src = String(it.source ?? "");
-    const url = doi
+    const link = doi
       ? `https://doi.org/${doi}`
       : pmid
         ? `https://pubmed.ncbi.nlm.nih.gov/${pmid}/`
@@ -120,7 +124,7 @@ async function searchEuropePMC(q: string, limit: number): Promise<ScienceResult[
       year: String(it.pubYear ?? ""),
       doi,
       pmid,
-      url,
+      url: link,
       pubTypes,
       source: "europepmc" as const,
       openAccess: String(it.isOpenAccess ?? "N") === "Y",
@@ -131,25 +135,16 @@ async function searchEuropePMC(q: string, limit: number): Promise<ScienceResult[
   });
 }
 
-export async function GET(req: NextRequest) {
-  const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Não autenticado" }, { status: 401 });
-
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
-  const limit = rateLimit(`science:${ip}:${user.id}`, 30, 60 * 1000);
-  if (!limit.ok) {
-    return NextResponse.json({ error: "Muitas consultas em sequência. Aguarde um instante." }, { status: 429 });
-  }
-
-  const q = (req.nextUrl.searchParams.get("q") ?? "").trim();
-  if (q.length < 3 || q.length > 300) {
-    return NextResponse.json({ error: "A consulta deve ter entre 3 e 300 caracteres." }, { status: 400 });
+export async function searchLive(q: string): Promise<ScienceSearchResponse> {
+  const trimmed = q.trim();
+  if (trimmed.length < 3 || trimmed.length > 300) {
+    throw new Error("A consulta deve ter entre 3 e 300 caracteres.");
   }
   const perSource = 8;
 
   const [pmRes, epmcRes] = await Promise.allSettled([
-    searchPubMed(q, perSource),
-    searchEuropePMC(q, perSource),
+    searchPubMed(trimmed, perSource),
+    searchEuropePMC(trimmed, perSource),
   ]);
 
   const pubmed = pmRes.status === "fulfilled" ? pmRes.value : [];
@@ -158,10 +153,9 @@ export async function GET(req: NextRequest) {
   if (pmRes.status === "rejected") errors.push("PubMed indisponível no momento.");
   if (epmcRes.status === "rejected") errors.push("Europe PMC indisponível no momento.");
   if (pubmed.length === 0 && epmc.length === 0 && errors.length > 0) {
-    return NextResponse.json({ error: `Não foi possível consultar as bases (${errors.join(" ")}). Verifique sua conexão e tente novamente.` }, { status: 502 });
+    throw new Error(`Não foi possível consultar as bases (${errors.join(" ")}). Verifique sua conexão e tente novamente.`);
   }
 
-  // Deduplicação: DOI (minúsculo) > PMID > título normalizado
   const seen = new Set<string>();
   const merged: ScienceResult[] = [];
   for (const r of [...pubmed, ...epmc]) {
@@ -171,8 +165,8 @@ export async function GET(req: NextRequest) {
     merged.push(r);
   }
 
-  return NextResponse.json({
-    query: q,
+  return {
+    query: trimmed,
     total: merged.length,
     sources: { pubmed: pubmed.length, europepmc: epmc.length },
     partialErrors: errors,
@@ -180,5 +174,5 @@ export async function GET(req: NextRequest) {
     disclaimer:
       "Resultados recuperados ao vivo das APIs públicas do NCBI e da EMBL-EBI. A classificação de confiança deriva do tipo de publicação informado pelas bases e NÃO substitui leitura crítica do texto completo. Verifique DOI/PMID antes de citar.",
     fetchedAt: new Date().toISOString(),
-  });
+  };
 }

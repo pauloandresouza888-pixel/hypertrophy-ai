@@ -1,28 +1,22 @@
+"use client";
+
 import Link from "next/link";
-import { getDb } from "@/lib/db";
+import { Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import { MUSCLES, MUSCLE_KEYS } from "@/lib/muscles";
-
-export const dynamic = "force-dynamic";
-export const metadata = { title: "Biblioteca de exercícios" };
-
-interface ExRow {
-  id: string; name_pt: string; name_en: string; muscle_primary: string;
-  muscle_secondary: string; equipment: string; level: string; compound: number;
-  movement_pattern: string; rep_range: string; rest_sec: number;
-}
+import { EXERCISES } from "@/lib/data";
 
 const EQUIPMENTS = ["barra", "halteres", "maquina", "polia", "smith", "banco", "peso_corporal"];
 
-export default async function LibraryPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const sp = await searchParams;
-  const muscle = typeof sp.muscle === "string" ? sp.muscle : "";
-  const equipment = typeof sp.equipment === "string" ? sp.equipment : "";
-  const level = typeof sp.level === "string" ? sp.level : "";
-  const q = typeof sp.q === "string" ? sp.q.trim().toLowerCase() : "";
+function LibraryPageInner() {
+  const sp = useSearchParams();
+  const muscle = sp.get("muscle") ?? "";
+  const equipment = sp.get("equipment") ?? "";
+  const level = sp.get("level") ?? "";
+  const q = (sp.get("q") ?? "").trim().toLowerCase();
 
-  const db = await getDb();
-  let rows = await db.all<ExRow>("SELECT * FROM exercises ORDER BY muscle_primary, name_pt");
-  if (muscle) rows = rows.filter((r) => r.muscle_primary === muscle || JSON.parse(r.muscle_secondary || "[]").includes(muscle));
+  let rows = [...EXERCISES].sort((a, b) => a.muscle_primary.localeCompare(b.muscle_primary) || a.name_pt.localeCompare(b.name_pt));
+  if (muscle) rows = rows.filter((r) => r.muscle_primary === muscle || r.muscle_secondary.includes(muscle));
   if (equipment) rows = rows.filter((r) => r.equipment === equipment);
   if (level) rows = rows.filter((r) => r.level === level);
   if (q) rows = rows.filter((r) => `${r.name_pt} ${r.name_en}`.toLowerCase().includes(q));
@@ -88,5 +82,13 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
         {rows.length === 0 && <p className="sub col-span-full py-10 text-center text-sm">Nenhum exercício corresponde ao filtro. Ajuste os critérios.</p>}
       </div>
     </div>
+  );
+}
+
+export default function LibraryPage() {
+  return (
+    <Suspense fallback={<p className="sub">Carregando…</p>}>
+      <LibraryPageInner />
+    </Suspense>
   );
 }

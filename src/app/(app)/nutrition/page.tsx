@@ -1,23 +1,25 @@
-import { requireUser } from "@/lib/session";
-import { getProfile, getMeasurements } from "@/lib/stats";
+"use client";
+
 import NutritionPlanner from "@/components/NutritionPlanner";
+import { useLocalData } from "@/lib/use-local-data";
 
-export const dynamic = "force-dynamic";
-export const metadata = { title: "Nutrição" };
+export default function NutritionPage() {
+  const { ready, data } = useLocalData();
+  if (!ready || !data) return <p className="sub">Carregando seus dados locais…</p>;
 
-export default async function NutritionPage() {
-  const user = await requireUser();
-  const profile = await getProfile(user.id);
-  const measurements = (await getMeasurements(user.id, 8)).reverse();
+  const profile = data.profile;
+  const measurements = data.measurements
+    .filter((m) => m.weight_kg !== null)
+    .sort((a, b) => a.measured_at - b.measured_at)
+    .slice(-8);
 
   const defaults = {
-    age: Number(profile?.age ?? 28),
-    sex: (profile?.sex as "masculino" | "feminino" | "outro" | "prefiro_nao_dizer") ?? "masculino",
-    weightKg: Number(profile?.weight_kg ?? 75),
-    heightCm: Number(profile?.height_cm ?? 175),
-    activityLevel:
-      (profile?.activity_level as "sedentario" | "leve" | "moderado" | "intenso" | "muito_intenso") ?? "moderado",
-    goal: (profile?.goal as string) ?? "hipertrofia",
+    age: profile?.age ?? 28,
+    sex: profile?.sex ?? "masculino",
+    weightKg: profile?.weightKg ?? 75,
+    heightCm: profile?.heightCm ?? 175,
+    activityLevel: profile?.activityLevel ?? "moderado",
+    goal: profile?.goal ?? "hipertrofia",
   };
 
   return (

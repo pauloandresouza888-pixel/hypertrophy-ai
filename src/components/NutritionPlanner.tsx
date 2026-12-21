@@ -2,6 +2,7 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import { buildNutritionPlan, type NutritionInput } from "@/lib/engine/nutrition";
+import { loadData, appendMeasurement } from "@/lib/local-store";
 
 interface Props {
   defaults: {
@@ -42,20 +43,15 @@ export default function NutritionPlanner({ defaults, initialMeasurements }: Prop
     e.preventDefault();
     setMsg(null);
     const w = Number(newWeight);
-    if (!w || w < 25 || w > 350) { setMsg("Peso inválido."); return; }
+    if (!w || w < 25 || w > 350) { setMsg("Peso inválido (25–350 kg)."); return; }
     setSavingWeight(true);
     try {
-      const res = await fetch("/api/measurements", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ weightKg: w }),
-      });
-      if (!res.ok) { const d = await res.json().catch(() => ({})); setMsg(d?.error ?? "Falha ao salvar."); setSavingWeight(false); return; }
-      setMeasurements((prev) => [...prev, { measured_at: Date.now(), weight_kg: w }].slice(-8));
+      const updated = appendMeasurement(loadData(), { weightKg: w });
+      setMeasurements(updated.measurements.filter((m) => m.weight_kg !== null).slice(-8).map((m) => ({ measured_at: m.measured_at, weight_kg: m.weight_kg as number })));
       setNewWeight("");
-      setMsg("Pesagem registrada ✓");
+      setMsg("Pesagem registrada ✓ (salva neste aparelho)");
     } catch {
-      setMsg("Falha de conexão.");
+      setMsg("Não foi possível salvar (modo anônimo do navegador?).");
     } finally {
       setSavingWeight(false);
     }

@@ -2,19 +2,8 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { EQUIPMENT_TAGS } from "@/lib/validation";
-
-const EQUIPMENT_LABEL: Record<string, string> = {
-  academia_completa: "Academia completa",
-  academia_residencial: "Academia residencial",
-  halteres: "Halteres",
-  barra: "Barras",
-  maquinas: "Máquinas",
-  polias: "Polias / cabos",
-  smith: "Smith",
-  banco: "Banco",
-  peso_corporal: "Peso corporal",
-};
+import { EQUIPMENT_TAGS, EQUIPMENT_LABEL } from "@/lib/equipment";
+import { loadData, saveData, type LocalProfile } from "@/lib/local-store";
 
 const inputCls = "input";
 
@@ -46,9 +35,8 @@ export default function AssessmentPage() {
   useEffect(() => {
     (async () => {
       try {
-        const res = await fetch("/api/assessment", { cache: "no-store" });
-        const data = await res.json();
-        const p = data?.profile;
+        const data = loadData();
+        const p = data.profile;
         if (p) {
           setAge(p.age?.toString() ?? "");
           setSex(p.sex ?? "masculino");
@@ -89,43 +77,36 @@ export default function AssessmentPage() {
     setError(null);
     setSaved(false);
     setSaving(true);
-    const payload = {
+    const payload: Omit<LocalProfile, "updatedAt"> = {
       age: Number(age),
-      sex,
+      sex: sex as LocalProfile["sex"],
       heightCm: Number(heightCm),
       weightKg: Number(weightKg),
       bodyfatPct: bodyfatPct ? Number(bodyfatPct) : null,
-      experience,
+      experience: experience as LocalProfile["experience"],
       experienceMonths: experienceMonths ? Number(experienceMonths) : null,
-      goal,
+      goal: goal as LocalProfile["goal"],
       daysPerWeek,
       sessionMinutes,
       equipment,
       sleepHours: sleepHours ? Number(sleepHours) : null,
-      stress,
-      activityLevel,
-      occupationActivity,
+      stress: stress as LocalProfile["stress"],
+      activityLevel: activityLevel as LocalProfile["activityLevel"],
+      occupationActivity: occupationActivity as LocalProfile["occupationActivity"],
       trainingHistory: trainingHistory.trim() || null,
       limitations: limitations.trim() || null,
     };
     try {
-      const res = await fetch("/api/assessment", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+      const data = loadData();
+      saveData({
+        ...data,
+        profile: { ...payload, updatedAt: Date.now() },
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setError(data?.error ?? "Não foi possível salvar a avaliação.");
-        setSaving(false);
-        return;
-      }
       setSaved(true);
       setSaving(false);
       router.push("/training");
-      router.refresh();
     } catch {
-      setError("Falha de conexão. Tente novamente.");
+      setError("Não foi possível salvar no armazenamento local (modo anônimo do navegador?). Libere espaço ou troque de navegador.");
       setSaving(false);
     }
   }

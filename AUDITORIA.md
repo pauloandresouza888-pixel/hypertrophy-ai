@@ -21,7 +21,7 @@ Screenshots em `../screenshots/` (dashboard, treino, anatomia com destaque por e
 
 ---
 
-## 2 · Achados e correções aplicados durante a auditoria
+## 2 · Achados e correções
 
 ### 2.1 · Achado pós-lançamento — "Entrar" voltava para a própria tela
 
@@ -57,6 +57,24 @@ Screenshots em `../screenshots/` (dashboard, treino, anatomia com destaque por e
 
 ### Nota sobre o "erro" visto no console do navegador
 `Failed to load resource: 401` ao errar a senha é o navegador reportando a **resposta 401 esperada** — não é defeito. O tratamento na UI (mensagem genérica) foi validado.
+
+---
+
+### 2.2 · Virada de arquitetura — modo local sem conta (2026-12-19/21)
+
+**Pedido:** *"Não gostei disso de ter que fazer uma conta. Quero poder mexer nele; a conta fica salva no navegador, sem precisar de login e senha."*
+
+**Decisão:** o app deixou de exigir backend. A versão servidor (Next.js + SQLite/libSQL + JWT) está preservada na branch **`archive/server-version`**; a `main` virou **static export 100% client-side** publicado no **GitHub Pages**:
+
+- Toda persistência do usuário em `localStorage` (`hai.data.v1`): avaliação, séries (`set_logs`), medições. Versionada, com export/import JSON em Configurações.
+- Sem cadastro, sem cookie de sessão, sem senha — não há servidor para vazar.
+- Catálogo de exercícios (34, com ficha biomecânica) e banco de evidências (6, DOIs) embutidos no bundle (`src/data/*.json`).
+- Pesquisa científica ainda **real e ao vivo**: PubMed (NCBI E-utilities) e Europe PMC consultados **direto do navegador** (CORS `*` verificado nas duas APIs em 2026-12-21); deduplicação DOI/PMID/título e classificação de confiança pelo tipo de publicação — mesma lógica do backend, sem mudança de honestidade.
+- IA/motor continuam determinísticos e client-side; nenhuma tela fictícia foi criada para preencher o vácuo.
+
+**Trocas conscientes (declaradas):** dados não sincronizam entre aparelhos (export/import manual é o caminho); limpar os dados do navegador apaga o histórico; sem rate limiting server-side (as APIs públicas têm cotas próprias por IP).
+
+**Verificação do build estático:** `npm test` 26/26 · `npm run audit:static` **17/17** (Playwright contra o `out/` servido — landing sem conta, avaliação salva e persistente após reload, programa gerado com ≥8 justificativas, ficha/anatomia/biblioteca, busca científica devolvendo 14 resultados reais, zero erros de console).
 
 ---
 
@@ -97,14 +115,21 @@ Screenshots em `../screenshots/` (dashboard, treino, anatomia com destaque por e
 
 ## 5 · Como reproduzir esta auditoria
 
+**Modo servidor (histórico, branch `archive/server-version`):**
 ```bash
-cd hypertrophy-ai
+npm install && node scripts/seed.mjs
+npm run build && npm run start   # porta 3000
+npm test                         # 26 testes do motor
+npm run audit                    # 57 verificações HTTP (scripts/audit.mjs)
+npm run audit:browser            # fluxo completo em Chromium (Playwright)
+```
+
+**Modo local estático (build atual, `main`):**
+```bash
 npm install
-node scripts/seed.mjs          # cria data/hypertrophy.db com 34 exercícios + evidências
-npm run build && npm run start # produção na porta 3000
-npm test                       # 26 testes do motor (vitest)
-npm run audit                  # 57 verificações HTTP (scripts/audit.mjs)
-npm run audit:browser          # fluxo completo em Chromium headless (Playwright)
+npm run build                    # exporta para out/ (basePath /hypertrophy-ai)
+npm test                         # 26 testes do motor (vitest)
+npm run audit:static             # 17 verificações E2E do build estático (Playwright)
 ```
 
 ---

@@ -1,30 +1,27 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getDb } from "@/lib/db";
+import { EXERCISES, EXERCISES_BY_ID } from "@/lib/data";
 import { MUSCLES } from "@/lib/muscles";
 
-export const dynamic = "force-dynamic";
+export const dynamicParams = false;
 
-interface ExFull {
-  id: string; name_pt: string; name_en: string; muscle_primary: string;
-  muscle_secondary: string; muscle_stabilizer: string; equipment: string;
-  movement_pattern: string; level: string; compound: number; rep_range: string;
-  rest_sec: number; rir: string; cues: string; common_errors: string;
-  biomech: string; evidence_note: string;
+export function generateStaticParams() {
+  return EXERCISES.map((e) => ({ id: e.id }));
 }
 
 export default async function ExerciseDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const db = await getDb();
-  const ex = await db.get<ExFull>("SELECT * FROM exercises WHERE id = ?", [id]);
+  const ex = EXERCISES_BY_ID.get(id);
   if (!ex) notFound();
 
-  const secondaries: string[] = JSON.parse(ex.muscle_secondary || "[]");
-  const stabilizers: string[] = JSON.parse(ex.muscle_stabilizer || "[]");
-  const biomech: Record<string, string> = JSON.parse(ex.biomech || "{}");
-  const alts = await db.all<{ id: string; name_pt: string }>(
-    "SELECT id, name_pt FROM exercises WHERE muscle_primary = ? AND id != ? ORDER BY compound DESC, id LIMIT 4",
-    [ex.muscle_primary, ex.id]);
+  const secondaries: string[] = ex.muscle_secondary;
+  const stabilizers: string[] = ex.muscle_stabilizer;
+  const biomech: Record<string, string> = ex.biomech;
+  const alts = EXERCISES
+    .filter((e) => e.muscle_primary === ex.muscle_primary && e.id !== ex.id)
+    .sort((a, b) => (b.compound - a.compound) || a.id.localeCompare(b.id))
+    .slice(0, 4)
+    .map((e) => ({ id: e.id, name_pt: e.name_pt }));
 
   const muscleName = (k: string) => (MUSCLES as Record<string, { name: string }>)[k]?.name ?? k;
 

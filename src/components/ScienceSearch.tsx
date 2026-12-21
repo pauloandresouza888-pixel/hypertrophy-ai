@@ -1,18 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-
-interface ScienceResult {
-  id: string; title: string; authors: string; journal: string; year: string;
-  doi: string | null; pmid: string | null; url: string; pubTypes: string[];
-  source: "pubmed" | "europepmc"; openAccess: boolean;
-  tier: "alta" | "moderada" | "baixa" | "preprint" | "opiniao";
-  tierLabel: string; tierNote: string;
-}
-interface SearchResponse {
-  query: string; total: number; sources: { pubmed: number; europepmc: number };
-  partialErrors: string[]; results: ScienceResult[]; disclaimer: string; fetchedAt: string;
-}
+import { searchLive, type ScienceResult, type ScienceSearchResponse } from "@/lib/science-client";
 
 const QUICK_QUERIES = [
   "semanal resistance training volume muscle hypertrophy",
@@ -35,7 +24,7 @@ export default function ScienceSearch({ initialQuery }: { initialQuery: string }
   const [query, setQuery] = useState(initialQuery);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [data, setData] = useState<SearchResponse | null>(null);
+  const [data, setData] = useState<ScienceSearchResponse | null>(null);
 
   async function runSearch(q: string) {
     const trimmed = q.trim();
@@ -43,12 +32,10 @@ export default function ScienceSearch({ initialQuery }: { initialQuery: string }
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/api/science/search?q=${encodeURIComponent(trimmed)}`, { cache: "no-store" });
-      const json = await res.json();
-      if (!res.ok) { setError(json?.error ?? "Falha na consulta."); setData(null); }
-      else setData(json as SearchResponse);
-    } catch {
-      setError("Falha de rede. Verifique sua conexão e tente novamente.");
+      const json = await searchLive(trimmed);
+      setData(json);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Falha na consulta. Verifique sua conexão e tente novamente.");
       setData(null);
     } finally {
       setLoading(false);

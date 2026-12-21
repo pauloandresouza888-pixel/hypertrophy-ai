@@ -1,11 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-
-interface LogRow {
-  id: number; logged_at: number; session_id: string; exercise_id: string;
-  set_number: number; reps: number; load_kg: number; rir: number | null; note: string | null;
-}
+import { loadData, appendSetLogs, type LocalData } from "@/lib/local-store";
 
 /** ID de sessão estável por dia (sessionStorage) — agrupa as séries de hoje. */
 function useSessionId() {
@@ -25,6 +21,13 @@ function useSessionId() {
   return sessionId;
 }
 
+function todaysLogsFor(data: LocalData, exerciseId: string) {
+  const start = new Date(); start.setHours(0, 0, 0, 0);
+  return data.setLogs
+    .filter((l) => l.exercise_id === exerciseId && l.logged_at >= start.getTime())
+    .sort((a, b) => a.set_number - b.set_number || a.id - b.id);
+}
+
 export default function LogSetForm({ exerciseId, exerciseName, defaultReps }: { exerciseId: string; exerciseName: string; defaultReps: string }) {
   const sessionId = useSessionId();
   const [reps, setReps] = useState(defaultReps.split("–")[0]?.replace(/[^0-9]/g, "") || "8");
@@ -33,16 +36,15 @@ export default function LogSetForm({ exerciseId, exerciseName, defaultReps }: { 
   const [setNumber, setSetNumber] = useState(1);
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [message, setMessage] = useState<string>("");
-  const [todayLogs, setTodayLogs] = useState<LogRow[]>([]);
+  const [todayLogs, setTodayLogs] = useState<LocalData["setLogs"]>([]);
 
-  async function refresh() {
-    try {
-      const res = await fetch(`/api/set-logs?exerciseId=${encodeURIComponent(exerciseId)}&today=1&limit=20`, { cache: "no-store" });
-      const data = await res.json();
-      setTodayLogs(Array.isArray(data?.logs) ? data.logs : []);
-      setSetNumber((Array.isArray(data?.logs) ? data.logs.length : 0) + 1);
-    } catch { /* silencioso — formulário continua funcional */ }
+  function refresh() {
+    const data = loadData();
+    const t = todaysLogsFor(data, exerciseId);
+    setTodayLogs(t);
+    setSetNumber(t.length + 1);
   }
+
   useEffect(() => { refresh(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [exerciseId]);
 
   async function onSubmit(e: FormEvent) {
@@ -50,30 +52,26 @@ export default function LogSetForm({ exerciseId, exerciseName, defaultReps }: { 
     if (!sessionId) return;
     setStatus("saving");
     setMessage("");
+    const repsN = Number(reps);
+    const loadN = Number(loadKg);
+    if (!Number.isFinite(repsN) || repsN < 0 || repsN > 100 || !Number.isFinite(loadN) || loadN < 0 || loadN > 1000) {
+      setStatus("error");
+      setMessage("Valores fora da faixa (reps 0–100, carga 0–1000 kg).");
+      return;
+    }
     try {
-      const res = await fetch("/api/set-logs", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          exerciseId,
-          sessionId,
-          sets: [{ setNumber, reps: Number(reps), loadKg: Number(loadKg), rir: rir === "" ? null : Number(rir) }],
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setStatus("error");
-        setMessage(data?.error ?? "Não foi possível registrar.");
-        return;
-      }
+      const data = loadData();
+      appendSetLogs(data, exerciseId, sessionId, [
+        { setNumber, reps: repsN, loadKg: loadN, rir: rir === "" ? null : Number(rir) },
+      ]);
       setStatus("saved");
       setMessage("Série registrada ✓");
       setLoadKg("");
-      await refresh();
+      refresh();
       window.setTimeout(() => setStatus("idle"), 1800);
     } catch {
       setStatus("error");
-      setMessage("Falha de conexão. Seus dados NÃO foram perdidos — tente de novo.");
+      setMessage("Não foi possível salvar no armazenamento local (modo anônimo?). Seus dados NÃO foram perdidos — tente de novo.");
     }
   }
 

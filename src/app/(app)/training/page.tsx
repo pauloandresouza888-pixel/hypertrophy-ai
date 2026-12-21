@@ -1,41 +1,36 @@
+"use client";
+
 import Link from "next/link";
-import { requireUser } from "@/lib/session";
-import { getDb } from "@/lib/db";
-import { getProfile } from "@/lib/stats";
-import { generateProgram, type ExerciseRow, type ProfileInput } from "@/lib/engine/program";
+import { useMemo } from "react";
+import { useLocalData } from "@/lib/use-local-data";
+import { EXERCISE_ROWS } from "@/lib/data";
+import { generateProgram, type ProfileInput } from "@/lib/engine/program";
 import { MUSCLES } from "@/lib/muscles";
 import LogSetForm from "@/components/LogSetForm";
 import TrainingTools from "@/components/TrainingTools";
 
-export const dynamic = "force-dynamic";
-export const metadata = { title: "Meu treinamento" };
+export default function TrainingPage() {
+  const { ready, data } = useLocalData();
+  const profile = data?.profile ?? null;
 
-async function loadExercises(): Promise<ExerciseRow[]> {
-  const db = await getDb();
-  const rows = await db.all<Record<string, unknown>>("SELECT * FROM exercises ORDER BY id");
-  return rows.map((r) => ({
-    id: String(r.id),
-    namePt: String(r.name_pt),
-    nameEn: String(r.name_en),
-    musclePrimary: String(r.muscle_primary),
-    muscleSecondary: JSON.parse(String(r.muscle_secondary ?? "[]")),
-    muscleStabilizer: JSON.parse(String(r.muscle_stabilizer ?? "[]")),
-    equipment: String(r.equipment),
-    movementPattern: String(r.movement_pattern),
-    level: r.level as ExerciseRow["level"],
-    compound: !!r.compound,
-    repRange: String(r.rep_range),
-    restSec: Number(r.rest_sec),
-    rir: String(r.rir),
-    biomech: JSON.parse(String(r.biomech ?? "{}")),
-  }));
-}
+  const program = useMemo(() => {
+    if (!profile) return null;
+    const input: ProfileInput = {
+      experience: profile.experience,
+      goal: profile.goal,
+      daysPerWeek: profile.daysPerWeek,
+      sessionMinutes: profile.sessionMinutes,
+      equipment: profile.equipment,
+      limitations: profile.limitations ?? "",
+    };
+    return generateProgram(input, EXERCISE_ROWS);
+  }, [profile]);
 
-export default async function TrainingPage() {
-  const user = await requireUser();
-  const profile = await getProfile(user.id);
+  if (!ready) {
+    return <p className="sub">Carregando seus dados locais…</p>;
+  }
 
-  if (!profile?.days_per_week) {
+  if (!profile || !program) {
     return (
       <div className="card mx-auto max-w-lg p-8 text-center">
         <p className="eyebrow">Motor de prescrição bloqueado</p>
@@ -45,16 +40,6 @@ export default async function TrainingPage() {
       </div>
     );
   }
-
-  const input: ProfileInput = {
-    experience: (profile.experience as ProfileInput["experience"]) ?? "intermediario",
-    goal: (profile.goal as ProfileInput["goal"]) ?? "hipertrofia",
-    daysPerWeek: Number(profile.days_per_week),
-    sessionMinutes: Number(profile.session_minutes ?? 60),
-    equipment: (JSON.parse(String(profile.equipment ?? "[]")) as string[]) ?? ["academia_completa"],
-    limitations: profile.limitations ? String(profile.limitations) : "",
-  };
-  const program = generateProgram(input, await loadExercises());
 
   return (
     <div className="flex flex-col gap-6">

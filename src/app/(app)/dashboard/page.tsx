@@ -1,34 +1,35 @@
-import Link from "next/link";
-import { requireUser } from "@/lib/session";
-import { getProfile, getLogsSince, getMeasurements, volumeFromLogs, weekOverWeek } from "@/lib/stats";
-import Sparkline from "@/components/Sparkline";
-import { weeklyVolumeBand, volumeStatus, type Experience, type Goal } from "@/lib/engine/volume";
+"use client";
 
-export const dynamic = "force-dynamic";
-export const metadata = { title: "Dashboard" };
+import Link from "next/link";
+import Sparkline from "@/components/Sparkline";
+import { useLocalData } from "@/lib/use-local-data";
+import { getLogsSince, getMeasurements, volumeFromLogs, weekOverWeek } from "@/lib/stats";
+import { weeklyVolumeBand, volumeStatus } from "@/lib/engine/volume";
 
 const TZ = "America/Sao_Paulo";
 
-export default async function DashboardPage() {
-  const user = await requireUser();
-  const profile = await getProfile(user.id);
-  const logs = await getLogsSince(user.id, 28);
+export default function DashboardPage() {
+  const { ready, data } = useLocalData();
+  const profile = data?.profile ?? null;
+  const logs = data ? getLogsSince(data.setLogs, 28) : [];
   const wow = weekOverWeek(logs);
   const volume = volumeFromLogs(logs.filter((l) => Date.now() - l.logged_at < 7 * 24 * 3600 * 1000));
-  const measurements = await getMeasurements(user.id, 24);
+  const measurements = data ? getMeasurements(data.measurements, 24) : [];
   const weightSeries = measurements.map((m) => m.weight_kg as number).filter(Boolean);
   const latestWeight = weightSeries.length ? weightSeries[weightSeries.length - 1] : null;
   const firstWeight = weightSeries.length ? weightSeries[0] : null;
   const deltaWeight = latestWeight !== null && firstWeight !== null ? latestWeight - firstWeight : null;
 
-  const hasAssessment = !!profile?.days_per_week;
-  const band = hasAssessment
-    ? weeklyVolumeBand((profile?.experience as Experience) ?? "intermediario", (profile?.goal as Goal) ?? "hipertrofia")
+  const hasAssessment = !!profile?.daysPerWeek;
+  const band = profile
+    ? weeklyVolumeBand(profile.experience, profile.goal)
     : null;
 
   const today = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: TZ }).format(new Date());
   const hour = Number(new Intl.DateTimeFormat("pt-BR", { hour: "numeric", hour12: false, timeZone: TZ }).format(new Date()));
   const greeting = hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite";
+
+  if (!ready) return <p className="sub">Carregando seus dados locais…</p>;
 
   return (
     <div className="flex flex-col gap-6">
@@ -36,7 +37,7 @@ export default async function DashboardPage() {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="eyebrow capitalize">{today}</p>
-          <h1 className="h1 mt-1" style={{ fontSize: "1.8rem" }}>{greeting}, {user.name.split(" ")[0]}.</h1>
+          <h1 className="h1 mt-1" style={{ fontSize: "1.8rem" }}>{greeting}.</h1>
           <p className="sub text-sm">A ciência não tira folga. Vamos trabalhar os números de hoje.</p>
         </div>
         <Link href="/training" className="btn btn-primary">Ir para o treino →</Link>

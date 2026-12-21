@@ -1,7 +1,7 @@
-import "server-only";
-import { getDb } from "./db";
 import { muscleName } from "./muscles";
 import { epley1RM } from "./engine/orm";
+import { EXERCISES_BY_ID } from "./data";
+import type { SetLogEntry } from "./local-store";
 
 export interface LogRow {
   id: number; logged_at: number; session_id: string; exercise_id: string;
@@ -9,16 +9,38 @@ export interface LogRow {
   set_number: number; reps: number; load_kg: number; rir: number | null;
 }
 
-export async function getLogsSince(userId: string, days: number): Promise<LogRow[]> {
+/** Enriquece os logs crus do navegador com dados do catálogo (nome, músculos). */
+export function enrichLogs(logs: SetLogEntry[]): LogRow[] {
+  return logs
+    .map((l) => {
+      const e = EXERCISES_BY_ID.get(l.exercise_id);
+      return {
+        id: l.id,
+        logged_at: l.logged_at,
+        session_id: l.session_id,
+        exercise_id: l.exercise_id,
+        exercise_name: e?.name_pt ?? l.exercise_id,
+        muscle_primary: e?.muscle_primary ?? "outros",
+        muscle_secondary: JSON.stringify(e?.muscle_secondary ?? []),
+        set_number: l.set_number,
+        reps: l.reps,
+        load_kg: l.load_kg,
+        rir: l.rir,
+      };
+    })
+    .sort((a, b) => b.logged_at - a.logged_at || b.id - a.id);
+}
+
+export function getLogsSince(logs: SetLogEntry[], days: number): LogRow[] {
   const since = Date.now() - days * 24 * 3600 * 1000;
-  const db = await getDb();
-  return db.all<LogRow>(
-    `SELECT s.id, s.logged_at, s.session_id, s.exercise_id, e.name_pt AS exercise_name,
-            e.muscle_primary, e.muscle_secondary, s.set_number, s.reps, s.load_kg, s.rir
-     FROM set_logs s JOIN exercises e ON e.id = s.exercise_id
-     WHERE s.user_id = ? AND s.logged_at >= ?
-     ORDER BY s.logged_at DESC, s.id DESC`,
-    [userId, since]);
+  return enrichLogs(logs.filter((l) => l.logged_at >= since));
+}
+
+export function getMeasurements(measurements: import("./local-store").MeasurementEntry[], limit = 24) {
+  return measurements
+    .filter((m) => m.weight_kg !== null)
+    .sort((a, b) => a.measured_at - b.measured_at)
+    .slice(-limit);
 }
 
 export function volumeFromLogs(logs: LogRow[]) {
@@ -69,14 +91,3 @@ export function bestEstimated1RM(logs: LogRow[]) {
   return [...best.values()].sort((a, b) => b.estimate - a.estimate);
 }
 
-export async function getMeasurements(userId: string, limit = 24) {
-  const db = await getDb();
-  return db.all<{ measured_at: number; weight_kg: number | null; waist_cm: number | null; chest_cm: number | null; arm_cm: number | null; thigh_cm: number | null }>(
-    "SELECT measured_at, weight_kg, waist_cm, chest_cm, arm_cm, thigh_cm FROM body_measurements WHERE user_id = ? AND weight_kg IS NOT NULL ORDER BY measured_at ASC LIMIT ?",
-    [userId, limit]);
-}
-
-export async function getProfile(userId: string) {
-  const db = await getDb();
-  return db.get<Record<string, unknown>>("SELECT * FROM profiles WHERE user_id = ?", [userId]);
-}

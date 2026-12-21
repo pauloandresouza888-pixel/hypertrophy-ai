@@ -1,24 +1,20 @@
+"use client";
+
 import Link from "next/link";
-import { getDb } from "@/lib/db";
+import { Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import AnatomyExplorer, { type HighlightSet } from "@/components/AnatomyExplorer";
 import { MUSCLE_KEYS } from "@/lib/muscles";
+import { EXERCISES } from "@/lib/data";
 
-export const dynamic = "force-dynamic";
-export const metadata = { title: "Anatomia interativa" };
-
-export default async function AnatomyPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const sp = await searchParams;
-  const exerciseId = typeof sp.exercise === "string" ? sp.exercise : null;
-
-  const db = await getDb();
-  const rows = await db.all<{ id: string; name_pt: string; muscle_primary: string; muscle_secondary: string; muscle_stabilizer: string; name_en: string }>(
-    "SELECT id, name_pt, muscle_primary, muscle_secondary, muscle_stabilizer, name_en FROM exercises");
+function AnatomyPageInner() {
+  const sp = useSearchParams();
+  const exerciseId = sp.get("exercise");
 
   const exercisesByMuscle: Record<string, Array<{ id: string; name_pt: string }>> = {};
   for (const key of MUSCLE_KEYS) exercisesByMuscle[key] = [];
-  for (const r of rows) {
-    const targets = new Set<string>([r.muscle_primary]);
-    try { for (const m of JSON.parse(r.muscle_secondary || "[]") as string[]) targets.add(m); } catch { /* ignore */ }
+  for (const r of EXERCISES) {
+    const targets = new Set<string>([r.muscle_primary, ...r.muscle_secondary]);
     for (const t of targets) {
       if (exercisesByMuscle[t]) exercisesByMuscle[t].push({ id: r.id, name_pt: r.name_pt });
     }
@@ -27,13 +23,9 @@ export default async function AnatomyPage({ searchParams }: { searchParams: Prom
   let highlight: HighlightSet | null = null;
   let exerciseContext: { id: string; namePt: string } | null = null;
   if (exerciseId) {
-    const ex = rows.find((r) => r.id === exerciseId);
+    const ex = EXERCISES.find((r) => r.id === exerciseId);
     if (ex) {
-      highlight = {
-        primary: [ex.muscle_primary],
-        secondary: (() => { try { return JSON.parse(ex.muscle_secondary || "[]"); } catch { return []; } })(),
-        stabilizer: (() => { try { return JSON.parse(ex.muscle_stabilizer || "[]"); } catch { return []; } })(),
-      };
+      highlight = { primary: [ex.muscle_primary], secondary: ex.muscle_secondary, stabilizer: ex.muscle_stabilizer };
       exerciseContext = { id: ex.id, namePt: ex.name_pt };
     }
   }
@@ -55,5 +47,13 @@ export default async function AnatomyPage({ searchParams }: { searchParams: Prom
 
       <p className="hint">Hierarquia visual: <strong>Principal</strong> (maior papel no exercício) → <strong>Secundário</strong> (sinergia relevante) → <strong>Estabilizador</strong> (fixação). O destaque não é medida de ativação EMG nem garantia de hipertrofia.</p>
     </div>
+  );
+}
+
+export default function AnatomyPage() {
+  return (
+    <Suspense fallback={<p className="sub">Carregando…</p>}>
+      <AnatomyPageInner />
+    </Suspense>
   );
 }

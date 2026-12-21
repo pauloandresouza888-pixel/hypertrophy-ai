@@ -1,12 +1,11 @@
-import { beforeAll, describe, it, expect } from "vitest";
+import { describe, it, expect } from "vitest";
 import { estimate1RM, warmupSets, roundToPlate, epley1RM, brzycki1RM } from "../src/lib/engine/orm";
 import { weeklyVolumeBand, volumeStatus } from "../src/lib/engine/volume";
 import { suggestNextLoad } from "../src/lib/engine/progression";
 import { mifflinStJeor, buildNutritionPlan } from "../src/lib/engine/nutrition";
 import { generateProgram, normalizeEquipment, type ExerciseRow } from "../src/lib/engine/program";
 import { assessPubTypes } from "../src/lib/engine/evidence";
-import { createClient } from "@libsql/client";
-import path from "node:path";
+import exercisesCatalog from "../src/data/exercises.json";
 
 describe("orm — estimativa de 1RM", () => {
   it("Epley e Brzycki retornam valores conhecidos", () => {
@@ -109,21 +108,16 @@ describe("nutrição", () => {
 });
 
 describe("motor de prescrição", () => {
-  let EXERCISES: ExerciseRow[] = [];
-  beforeAll(async () => {
-    const client = createClient({ url: `file:${path.join(process.cwd(), "data", "hypertrophy.db")}` });
-    const rs = await client.execute("SELECT * FROM exercises ORDER BY id");
-    EXERCISES = rs.rows.map((r: any) => ({
-      id: r.id, namePt: r.name_pt, nameEn: r.name_en,
-      musclePrimary: r.muscle_primary,
-      muscleSecondary: JSON.parse(r.muscle_secondary),
-      muscleStabilizer: JSON.parse(r.muscle_stabilizer),
-      equipment: r.equipment, movementPattern: r.movement_pattern,
-      level: r.level, compound: !!r.compound,
-      repRange: r.rep_range, restSec: r.rest_sec, rir: r.rir,
-      biomech: JSON.parse(r.biomech),
-    }));
-  });
+  const EXERCISES: ExerciseRow[] = (exercisesCatalog as any[]).map((r) => ({
+    id: r.id, namePt: r.name_pt, nameEn: r.name_en,
+    musclePrimary: r.muscle_primary,
+    muscleSecondary: r.muscle_secondary,
+    muscleStabilizer: r.muscle_stabilizer,
+    equipment: r.equipment, movementPattern: r.movement_pattern,
+    level: r.level, compound: !!r.compound,
+    repRange: r.rep_range, restSec: r.rest_sec, rir: r.rir,
+    biomech: r.biomech,
+  }));
 
   const profile = {
     experience: "intermediario" as const,

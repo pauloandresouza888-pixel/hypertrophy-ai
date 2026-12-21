@@ -1,21 +1,10 @@
-import { getDb } from "@/lib/db";
 import ScienceSearch from "@/components/ScienceSearch";
+import { EVIDENCE } from "@/lib/data";
 
-export const dynamic = "force-dynamic";
 export const metadata = { title: "Inteligência científica" };
 
-interface EvidenceRow {
-  id: number; title: string; authors: string; year: number | null; doi: string | null;
-  url: string | null; study_type: string; population: string; conclusion: string;
-  confidence: string; language: string;
-}
-
-export default async function SciencePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const sp = await searchParams;
-  const initialQuery = typeof sp.q === "string" ? sp.q : "";
-
-  const db = await getDb();
-  const bank = await db.all<EvidenceRow>("SELECT * FROM evidence ORDER BY confidence DESC, year DESC");
+export default function SciencePage() {
+  const bank = EVIDENCE.map((e, i) => ({ id: i + 1, ...e }));
 
   return (
     <div className="flex flex-col gap-6">
@@ -23,12 +12,12 @@ export default async function SciencePage({ searchParams }: { searchParams: Prom
         <p className="eyebrow">Módulo A · Inteligência científica</p>
         <h1 className="h1 mt-1" style={{ fontSize: "1.8rem" }}>PubMed e Europe PMC, ao vivo</h1>
         <p className="sub mt-1 text-sm">
-          Consulta as APIs oficiais do NCBI e da EMBL-EBI no momento da busca. Resultados não são inventados nem
+          Consulta as APIs oficiais do NCBI e da EMBL-EBI no momento da busca (direto do seu navegador). Resultados não são inventados nem
           memorizados: vêm com DOI/PMID e classificação de confiança derivada do tipo de publicação que as bases informam.
         </p>
       </header>
 
-      <ScienceSearch initialQuery={initialQuery} />
+      <ScienceSearch initialQuery="" />
 
       {/* Banco de evidências que embasa o motor */}
       <section className="card p-5">

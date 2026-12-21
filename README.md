@@ -1,61 +1,59 @@
 # HYPERTROPHY AI
 **Treinamento orientado pela ciência. Adaptado ao indivíduo. Evolução baseada em dados.**
 
-Plataforma web científica de hipertrofia e força: motor de prescrição determinístico (não um gerador de fichas), pesquisa ao vivo no PubMed/Europe PMC, registro real de séries e evolução mensurável.
+App 100% estático (GitHub Pages) — **sem conta, sem senha, sem servidor, sem cadastro**.
+Todos os seus dados (avaliação, séries, pesagens) ficam **só neste navegador/aparelho** (localStorage). Exporte a qualquer momento em Configurações.
 
 ## Stack
-Next.js 16 · React 19 · TypeScript · Tailwind v4 · **libSQL/Turso** (SQLite local em dev; Turso em produção) · bcrypt + JWT (cookie httpOnly) · Vitest · Playwright (auditoria)
+Next.js 16 (static export) · React 19 · TypeScript · Tailwind v4 · dados em `localStorage` · PubMed + Europe PMC consultados **direto do navegador** (CORS público) · Vitest · Playwright (auditoria estática)
 
-## Rodar
+## Abrir
+https://pauloandresouza888-pixel.github.io/hypertrophy-ai/ — abre no celular e no computador, sem criar nada.
+No iPhone: Safari → **Compartilhar → Adicionar à Tela de Início**.
+
+## Rodar/buildar
 ```bash
 npm install
-node scripts/seed.mjs        # banco local + 34 exercícios + evidências
-npm run dev                  # desenvolvimento
-npm run build && npm start   # produção (porta 3000)
+npm run build          # gera out/ (estático puro)
+npm start              # serve out/ na porta 3000
 ```
-Conta demo (dados de 4 semanas): `demo@hypertrophy.ai` / `Demo#2026hyper`
-
-Variáveis de ambiente: ver [`.env.example`](./.env.example). Sem nada configurado, o app usa SQLite em arquivo (`data/hypertrophy.db`) — ótimo para dev.
-
-## Deploy grátis (Vercel + Turso) — app realmente hospedado
-1. **Turso** (https://turso.tech): crie conta grátis → *Create Database* `hypertrophy-ai` → copie a **Database URL** (`libsql://…`) e gere um **auth token**.
-   Popule o banco remoto a partir da sua máquina:
-   ```bash
-   LIBSQL_URL=libsql://seu-banco.turso.io LIBSQL_AUTH_TOKEN=seu_token node scripts/seed.mjs
-   ```
-2. **Vercel** (https://vercel.com, login com GitHub): *Add New → Project* → importe `pauloandresouza888-pixel/hypertrophy-ai` → Framework Preset: **Next.js** (detectado) → em *Environment Variables* adicione:
-   - `AUTH_SECRET` → gere com `openssl rand -hex 32`
-   - `LIBSQL_URL` → a URL do Turso
-   - `LIBSQL_AUTH_TOKEN` → o token do Turso
-   → **Deploy**. Cada `git push` na `main` passa a publicar automaticamente.
-3. Teste a URL `https://<seu-projeto>.vercel.app` no iPhone (Safari → Compartilhar → *Adicionar à Tela de Início*).
-
-Notas honestas: o plano grátis do Turso tem cotas generosas (dezenas de GB lógicos, 500M leituras/mês) para uso pessoal; o Vercel hobby não cobra para sites pessoais. Segredos ficam nas *Environment Variables*, nunca no repo (`.env.local` está no `.gitignore`; `.env.example` documenta o resto).
 
 ## Verificar
 ```bash
-npm test          # 26 testes do motor
-npm run audit     # 57 verificações HTTP do fluxo de conta → login
-npm run audit:browser
+npm test               # 26 testes do motor (vitest)
+npm run audit:static   # auditoria E2E do build estático (Playwright): landing → avaliação →
+                       # programa gerado → log de série persistente → /evolution → /settings →
+                       # biblioteca → anatomia → ciência ao vivo (PubMed/Europe PMC)
 ```
-Relatório completo da auditoria: **[AUDITORIA.md](./AUDITORIA.md)**
 
 ## Estrutura
 ```
-src/lib/engine/   # motor determinístico: prescrição, cargas (1RM/aquecimento),
-                  # progressão dupla, volume, nutrição (Mifflin), evidência
-src/app/(app)/    # dashboard · avaliação · treino · biblioteca · anatomia ·
-                  # nutrição · evolução · ciência · configurações
-src/app/api/      # auth (signup/login/logout/me) · assessment · set-logs ·
-                  # measurements · science/search (PubMed+Europe PMC) · account
-scripts/          # seed.mjs · audit.mjs (HTTP) · audit-browser.mjs (Chromium)
-data/             # SQLite local (gitignored)
+src/data/            # catálogo estático: 34 exercícios (ficha biomecânica) + 6 evidências curadas
+src/lib/engine/      # motor determinístico: prescrição, cargas (1RM/aquecimento),
+                     # progressão dupla, volume, nutrição (Mifflin), evidência
+src/lib/local-store.ts  # hai.data.v1 — toda a persistência do usuário (localStorage)
+src/lib/science-client.ts # pesquisa ao vivo PubMed + Europe PMC direto do navegador
+src/app/(app)/       # dashboard · avaliação · treino · biblioteca · anatomia ·
+                     # nutrição · evolução · ciência · configurações (todas client-side)
+scripts/audit-static.mjs
+out/                 # build de produção (publicado pelo GitHub Actions)
 ```
 
-## Deploy
-Seção acima (Vercel + Turso). O app **não** roda no GitHub Pages (é servidor, não site estático) — o GitHub hospeda o código; a Vercel executa.
+## Honestidade sobre o que mudou
+A versão anterior (servidor + SQLite + login) está preservada na branch **`archive/server-version`**.
+O modo local foi uma exigência de produto ("não quero criar conta"): ele elimina qualquer backend,
+com duas trocas conscientes e declaradas:
 
-## Roadmap honesto (não implementado, por design)
-Módulo G (acompanhamento adaptativo) · relatórios semanais de IA · chat · 3D real (Three.js/R3F + modelo licenciado) · PWA/offline · Supabase/Postgres + RLS · verificação de e-mail · backup automático. Ver `AUDITORIA.md §4`.
+1. **Dados vivem neste navegador.** Limpar dados do site, usar modo anônimo ou trocar de aparelho
+   apaga tudo — por isso Configurações tem **Exportar (.json)** e **Restaurar de backup**.
+2. **Sem conta = sem sincronização entre aparelhos.** Hoje não existe sync; um export/import manual é o caminho.
+
+O restante permanece real e funcional: motor determinístico, prescrição por exercício com
+justificativa, log de séries real, evolução com dados reais, pesquisa científica ao vivo, e nenhuma
+tela fictícia. O relatório da auditoria do modo servidor permanece em [AUDITORIA.md](./AUDITORIA.md)
+como registro histórico (§2.2 documenta esta virada).
 
 **Aviso:** conteúdo educacional geral; não substitui avaliação médica/nutricional; não prescreve fármacos nem hormônios.
+
+## Roadmap honesto (não implementado, por design)
+Módulo G (acompanhamento adaptativo com confirmação) · relatórios semanais de IA · chat · 3D real (Three.js/R3F + licença) · PWA/offline · sync opcional por conta (se o usuário quiser um dia) · Postgres + RLS · verificação de e-mail.

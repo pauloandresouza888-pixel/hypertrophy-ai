@@ -1,30 +1,13 @@
 import type { NextConfig } from "next";
 
+// Versão 100% estática (GitHub Pages): sem servidor, sem API, sem banco.
+// Todos os dados do usuário ficam no navegador (localStorage) — ver src/lib/local-store.ts.
+// basePath = nome do repositório (endereço: https://<usuario>.github.io/<repo>/)
 const nextConfig: NextConfig = {
-  // Nota: sem X-Frame-Options/CSP restritiva porque a prévia é servida em
-  // iframe de outro domínio (Arena/e2b). Em produção com domínio próprio,
-  // adicionar frame-ancestors via CDN/reverse proxy.
-  async headers() {
-    return [
-      {
-        source: "/:path*",
-        headers: [
-          { key: "X-Content-Type-Options", value: "nosniff" },
-          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          { key: "X-DNS-Prefetch-Control", value: "on" },
-          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
-        ],
-      },
-    ];
-  },
-  turbopack: {
-    rules: {
-      "*.css": {
-        loaders: ["@tailwindcss/turbopack"],
-        as: "*.css",
-      },
-    },
-  },
+  output: "export",
+  basePath: "/hypertrophy-ai",
+  trailingSlash: true,
+  images: { unoptimized: true },
 };
 
 export default nextConfig;

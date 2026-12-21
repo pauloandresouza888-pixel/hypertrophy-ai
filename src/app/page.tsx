@@ -30,8 +30,7 @@ export default function LandingPage() {
           </span>
         </Link>
         <nav className="flex items-center gap-2">
-          <Link href="/login" className="btn btn-ghost btn-sm">Entrar</Link>
-          <Link href="/signup" className="btn btn-primary btn-sm">Criar conta</Link>
+          <Link href="/assessment" className="btn btn-primary btn-sm">Começar agora</Link>
         </nav>
       </header>
 
@@ -49,13 +48,12 @@ export default function LandingPage() {
               e a melhor evidência disponível — e explica cada escolha.
             </p>
             <div className="flex flex-wrap items-center gap-3 rise rise-3">
-              <Link href="/signup" className="btn btn-primary">Criar minha conta grátis →</Link>
-              <Link href="/login" className="btn btn-ghost">Já tenho conta</Link>
+              <Link href="/assessment" className="btn btn-primary">Fazer minha avaliação grátis →</Link>
             </div>
             <div className="mt-2 flex flex-wrap gap-x-6 gap-y-2 text-xs" style={{ color: "var(--text-faint)" }}>
-              <span>✓ Cadastro real com senha criptografada</span>
+              <span>✓ Sem cadastro nem senha — nada para criar</span>
               <span>✓ Sem cartão de crédito</span>
-              <span>✓ Seus dados são seus</span>
+              <span>✓ Seus dados ficam no seu aparelho</span>
             </div>
           </div>
           <div className="lg:col-span-5 flex items-center">
@@ -155,7 +153,7 @@ export default function LandingPage() {
           <BarbellIcon size={54} />
           <h2 className="h1 max-w-2xl" style={{ fontSize: "clamp(1.5rem,4vw,2.2rem)" }}>Sua próxima evolução começa com uma avaliação real.</h2>
           <p className="sub max-w-xl">Leva menos de 4 minutos. Idade, histórico, recuperação, equipamentos — e a ciência faz o resto.</p>
-          <Link href="/signup" className="btn btn-primary">Criar minha conta →</Link>
+          <Link href="/assessment" className="btn btn-primary">Fazer minha avaliação →</Link>
         </div>
         <footer className="mt-10 text-center text-[11px] leading-relaxed" style={{ color: "var(--text-faint)" }}>
           HYPERTROPHY AI — Treinamento orientado pela ciência.<br />
