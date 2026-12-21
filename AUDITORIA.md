@@ -76,6 +76,10 @@ Screenshots em `../screenshots/` (dashboard, treino, anatomia com destaque por e
 
 **Verificação do build estático:** `npm test` 26/26 · `npm run audit:static` **17/17** (Playwright contra o `out/` servido — landing sem conta, avaliação salva e persistente após reload, programa gerado com ≥8 justificativas, ficha/anatomia/biblioteca, busca científica devolvendo 14 resultados reais, zero erros de console).
 
+**Deploy no ar (2026-12-21):** publicado no GitHub Pages — build estático de `out/` na branch `gh-pages` (raiz, `.nojekyll`), **sem** workflow de Actions (o PAT usado na sessão não tem escopo `workflow`; o `actions/deploy-pages.yml` ficou para quando houver token com esse escopo). Verificado ao vivo: `GET /` → 200 (título "HYPERTROPHY AI — Treinamento orientado pela ciência") · rotas `library/`, `library/supino_reto_barra/`, `anatomy/`, `training/`, `science/`, `assessment/`, `nutrition/`, `settings/`, `dashboard/`, `evolution/` → todas 200 · rota inexistente → 404 correto. URL: https://pauloandresouza888-pixel.github.io/hypertrophy-ai/ · No iPhone: Safari → Compartilhar → Adicionar à Tela de Início (abre standalone, dados no `localStorage` do navegador).
+
+**Trocas do deploy:** branch `gh-pages` precisa ser republicada manualmente a cada mudança (build local → push na branch); ~1 min de propagação após o push; HTTPS obrigatório no Pages já é padrão. Limites seguem os declarados acima (sem sync entre aparelhos; limpar dados do navegador apaga o histórico).
+
 ---
 
 ## 3 · O que a auditoria confirmou funcionar
